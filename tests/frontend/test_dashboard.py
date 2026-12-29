@@ -43,6 +43,36 @@ def test_switch_tab_activates_panel(page, tab):
     assert "active" not in playlist_class.split()
 
 
+@pytest.mark.parametrize("width", [375, 768, 1280])
+@pytest.mark.parametrize("tab", ["cache", "custompl"])
+def test_track_lists_show_the_artist_and_one_linked_title(page, tab, width):
+    page.set_viewport_size({"width": width, "height": 800})
+    page.evaluate("(t) => window.switchTab(t)", tab)
+    if tab == "custompl":
+        page.locator('[data-action="togglePlaylistPreview"] h3').first.click()
+    row = page.locator(f"#panel-{tab} .track-item").first
+    row.wait_for(state="visible")
+    artist = row.locator(".track-artist")
+    assert artist.is_visible()
+    assert artist.evaluate("el => el.clientWidth >= el.scrollWidth")
+    link = row.locator(".track-ytm a")
+    assert link.is_visible()
+    assert row.get_attribute("data-original-title") in link.inner_text()
+    assert row.evaluate("el => el.scrollWidth <= el.clientWidth")
+
+
+@pytest.mark.parametrize("width", [320, 641])
+def test_long_cache_titles_wrap_without_pushing_actions_out_of_the_row(page, width):
+    page.set_viewport_size({"width": width, "height": 800})
+    page.evaluate("window.switchTab('cache')")
+    row = page.locator("#cacheTracks .track-item").first
+    link = row.locator(".track-ytm a")
+    link.evaluate("el => { el.textContent = 'LongTitle'.repeat(12) }")
+    assert link.evaluate("el => el.clientWidth > 0 && el.scrollWidth <= el.clientWidth")
+    assert row.locator(".track-actions").is_visible()
+    assert row.evaluate("el => el.scrollWidth <= el.clientWidth")
+
+
 def test_settings_modal_opens(page):
     page.evaluate("window.showSettingsModal()")
     page.wait_for_selector("#settingsModal.active", state="visible")
